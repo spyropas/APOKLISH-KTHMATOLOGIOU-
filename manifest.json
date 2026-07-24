@@ -1,0 +1,11 @@
+{
+  "name": "ΝΟΚ → Κώδικας Ταγαράς",
+  "short_name": "ΝΟΚ→Ταγαράς",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0f1216",
+  "theme_color": "#4fb3a9",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

@@ -1,261 +1,405 @@
 <!DOCTYPE html>
 <html lang="el">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Αποδεκτή Απόκλιση Εμβαδού | Σπυρόπουλος Θωμάς</title>
-    
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.9.0/proj4.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ΝΟΚ → Κώδικας Ταγαράς | Αντιστοίχιση Άρθρων</title>
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f1216">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ΝΟΚ→Ταγαράς">
+<style>
+  :root{
+    --bg:#0f1216;
+    --panel:#171b21;
+    --panel2:#1e232b;
+    --border:#2a313b;
+    --text:#e7ebf0;
+    --muted:#8b96a5;
+    --accent:#4fb3a9;
+    --accent2:#c9a15a;
+    --danger:#c76b6b;
+    --radius:10px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    min-height:100vh;
+  }
 
-    <style>
-        :root {
-            --bg-deep: #0f172a; 
-            --card-dark: #1e293b;
-            --accent: #3b82f6;
-            --accent-hover: #60a5fa;
-            --text-primary: #f8fafc;
-            --text-secondary: #94a3b8;
-            --border-ui: #334155;
-            --map-opacity: 0.6;
-            --overlay-alpha: 0.85;
-        }
+  /* ---------- SPLASH ---------- */
+  #splash{
+    position:fixed;inset:0;
+    background:radial-gradient(circle at 50% 30%, #1b2129 0%, #0f1216 70%);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    z-index:999;
+    transition:opacity .6s ease, visibility .6s ease;
+  }
+  #splash.hide{opacity:0;visibility:hidden;}
+  .splash-icon{
+    width:96px;height:96px;
+    border-radius:22px;
+    background:linear-gradient(135deg, var(--accent), #2d7d74);
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:0 10px 40px rgba(79,179,169,0.35);
+    margin-bottom:22px;
+    animation:pop .7s cubic-bezier(.2,1.4,.4,1);
+  }
+  @keyframes pop{from{transform:scale(.6);opacity:0;}to{transform:scale(1);opacity:1;}}
+  .splash-icon svg{width:52px;height:52px;}
+  .splash-title{font-size:1.35rem;font-weight:700;letter-spacing:.3px;text-align:center;padding:0 20px;}
+  .splash-sub{color:var(--muted);font-size:.85rem;margin-top:6px;text-align:center;padding:0 30px;}
+  .splash-author{
+    position:absolute;bottom:26px;
+    color:var(--muted);font-size:.75rem;text-align:center;
+    line-height:1.5;padding:0 20px;
+  }
+  .splash-author b{color:var(--text);}
 
-        body {
-            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-            background-color: var(--bg-deep);
-            color: var(--text-primary);
-            margin: 0;
-            padding: 40px 20px;
-            display: flex;
-            justify-content: center;
-        }
+  /* ---------- LAYOUT ---------- */
+  header{
+    position:sticky;top:0;z-index:20;
+    background:rgba(15,18,22,0.92);
+    backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--border);
+    padding:14px 16px 12px;
+  }
+  h1{font-size:1.05rem;margin:0 0 2px;font-weight:700;}
+  .h-sub{color:var(--muted);font-size:.78rem;margin-bottom:10px;}
+  .search-row{display:flex;gap:8px;}
+  #search{
+    flex:1;background:var(--panel2);border:1px solid var(--border);color:var(--text);
+    padding:11px 12px;border-radius:var(--radius);font-size:.95rem;outline:none;
+  }
+  #search:focus{border-color:var(--accent);}
+  .info-btn{
+    background:var(--panel2);border:1px solid var(--border);color:var(--muted);
+    padding:0 14px;border-radius:var(--radius);font-size:.85rem;white-space:nowrap;
+  }
 
-        .container {
-            width: 100%;
-            max-width: 800px;
-        }
+  main{padding:12px 12px 40px;max-width:760px;margin:0 auto;}
 
-        .controls {
-            background: var(--card-dark);
-            padding: 35px;
-            border-radius: 20px;
-            box-shadow: 0 20px 50px rgba(0,0,0,0.3);
-            margin-bottom: 40px;
-            border: 1px solid var(--border-ui);
-        }
+  .stats-bar{
+    display:flex;gap:8px;overflow-x:auto;padding:2px 0 12px;
+    scrollbar-width:none;
+  }
+  .stats-bar::-webkit-scrollbar{display:none;}
+  .stat-chip{
+    background:var(--panel);border:1px solid var(--border);border-radius:20px;
+    padding:6px 12px;font-size:.72rem;color:var(--muted);white-space:nowrap;
+  }
+  .stat-chip b{color:var(--accent);}
 
-        h1 {
-            text-align: center;
-            font-size: 1.4rem;
-            margin-bottom: 30px;
-            color: var(--text-primary);
-            font-weight: 800;
-        }
+  .entry{
+    background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);
+    padding:14px 14px 12px;margin-bottom:10px;
+  }
+  .entry-row{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;}
+  .old-art{
+    font-weight:700;color:var(--accent2);font-size:.95rem;
+    background:rgba(201,161,90,0.1);padding:2px 9px;border-radius:6px;white-space:nowrap;
+  }
+  .arrow{color:var(--muted);font-size:.9rem;}
+  .new-art{
+    font-weight:700;color:var(--accent);font-size:.95rem;
+    background:rgba(79,179,169,0.12);padding:2px 9px;border-radius:6px;white-space:nowrap;
+  }
+  .titles{margin-top:8px;font-size:.88rem;line-height:1.45;}
+  .old-title{color:var(--muted);}
+  .new-title{color:var(--text);margin-top:2px;}
+  .part-tag{
+    display:inline-block;margin-top:8px;font-size:.68rem;color:var(--muted);
+    border:1px solid var(--border);padding:2px 8px;border-radius:12px;
+  }
+  .no-map{color:var(--danger);font-style:italic;}
 
-        h2 { 
-            font-size: 1rem;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            color: var(--accent);
-            margin-bottom: 20px;
-            border-bottom: 1px solid var(--border-ui);
-            padding-bottom: 10px;
-        }
+  .key-points{
+    margin-top:10px;padding:10px 12px;
+    background:rgba(79,179,169,0.06);border:1px solid rgba(79,179,169,0.25);
+    border-radius:8px;font-size:.82rem;line-height:1.55;color:#c7cdd5;
+  }
+  .key-points b{color:var(--accent2);}
+  .key-points ul{margin:4px 0 0;padding-left:18px;}
+  .key-points li{margin-bottom:3px;}
 
-        .form-group { margin-bottom: 25px; }
-        label { font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 10px; display: block; }
+  .summary-toggle{
+    display:flex;align-items:center;justify-content:space-between;
+    background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);
+    padding:12px 14px;margin-bottom:10px;cursor:pointer;
+  }
+  .summary-toggle span.lbl{font-weight:600;font-size:.9rem;}
+  .summary-toggle span.chev{color:var(--muted);transition:transform .2s;}
+  .summary-toggle.open span.chev{transform:rotate(180deg);}
+  .summary-content{
+    display:none;background:var(--panel);border:1px solid var(--border);border-top:none;
+    border-radius:0 0 var(--radius) var(--radius);margin-top:-10px;padding:2px 14px 14px;
+    margin-bottom:10px;font-size:.86rem;line-height:1.6;color:#c7cdd5;
+  }
+  .summary-content.show{display:block;}
+  .summary-content h4{color:var(--accent);font-size:.82rem;margin:12px 0 4px;}
+  .summary-content h4:first-child{margin-top:6px;}
 
-        input[type="file"] {
-            width: 100%;
-            padding: 15px;
-            background: #0f172a;
-            border: 1px solid var(--border-ui);
-            border-radius: 10px;
-            color: var(--text-secondary);
-            cursor: pointer;
-        }
+  .empty-state{
+    text-align:center;color:var(--muted);padding:40px 20px;font-size:.9rem;
+  }
 
-        .radio-group { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
-        .radio-group label {
-            background: #1e293b;
-            border: 1px solid var(--border-ui);
-            padding: 14px;
-            border-radius: 12px;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-weight: 600;
-            color: var(--text-primary);
-            transition: all 0.3s;
-        }
-        .radio-group input[type="radio"] { display: none; }
-        .radio-group label:has(input:checked) {
-            border-color: var(--accent);
-            background: rgba(59, 130, 246, 0.1);
-            color: var(--accent);
-        }
-
-        .slider-card {
-            background: #0f172a;
-            padding: 20px;
-            border-radius: 12px;
-            border: 1px solid var(--border-ui);
-        }
-
-        .btn-main {
-            background: var(--accent);
-            color: white;
-            border: none;
-            padding: 16px;
-            font-size: 1rem;
-            font-weight: 700;
-            border-radius: 12px;
-            cursor: pointer;
-            width: 100%;
-            margin-top: 15px;
-            transition: all 0.2s;
-        }
-        .btn-main:hover { background: var(--accent-hover); transform: translateY(-2px); }
-        .btn-print { background: #10b981; }
-
-        /* Report Styles */
-        #report {
-            display: none;
-            position: relative;
-            background: white;
-            color: #0f172a;
-            border-radius: 15px;
-            overflow: hidden;
-            min-height: 842px;
-        }
-
-        #map { position: absolute; top: 0; left: 0; right: 0; bottom: 0; z-index: 1; opacity: var(--map-opacity); }
-
-        .report-content {
-            position: relative;
-            z-index: 2;
-            padding: 60px;
-            background: rgba(255, 255, 255, var(--overlay-alpha));
-            min-height: 842px;
-        }
-
-        .report-header {
-            text-align: center;
-            border-bottom: 2px solid #0f172a;
-            padding-bottom: 20px;
-            margin-bottom: 30px;
-        }
-
-        .data-section {
-            background: rgba(255, 255, 255, 0.6);
-            padding: 25px;
-            border-radius: 12px;
-            margin-bottom: 25px;
-            border: 1px solid rgba(0,0,0,0.1);
-        }
-
-        .data-row { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid rgba(0,0,0,0.05); }
-
-        .final-result-box {
-            text-align: center;
-            font-size: 1.6rem;
-            font-weight: 900;
-            color: #047857;
-            padding: 30px;
-            border: 4px solid #10b981;
-            margin-top: 40px;
-            background: rgba(209, 250, 229, 0.9);
-        }
-
-        .signature { margin-top: 100px; text-align: right; }
-
-        @media print {
-            body { background: white; padding: 0; }
-            .controls { display: none; }
-            #report { display: block !important; border: none; }
-            .report-content { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        }
-    </style>
+  footer{
+    text-align:center;color:var(--muted);font-size:.72rem;padding:20px 20px 30px;
+    border-top:1px solid var(--border);margin-top:10px;
+  }
+</style>
 </head>
 <body>
 
-<div class="container">
-    <div class="controls">
-        <h1>Υπολογισμός Αποδεκτής Απόκλισης Εμβαδού</h1>
-        
-        <h2>1. Εισαγωγή Στοιχείων</h2>
-        <div class="form-group">
-            <label>Αρχείο DXF Γεωτεμαχίου (ΕΓΣΑ '87)</label>
-            <input type="file" id="dxfFile" accept=".dxf">
-        </div>
-
-        <div class="form-group">
-            <label>Προδιαγραφές Κτηματολογίου</label>
-            <div class="radio-group">
-                <label><input type="radio" name="ktType" value="1" checked> <span>ΝΕΟ (7%)</span></label>
-                <label><input type="radio" name="ktType" value="2"> <span>ΠΑΛΑΙΟ (10%)</span></label>
-            </div>
-        </div>
-
-        <div class="form-group">
-            <label>Περιοχή</label>
-            <div class="radio-group">
-                <label><input type="radio" name="locType" value="1" checked> <span>ΑΣΤΙΚΗ</span></label>
-                <label><input type="radio" name="locType" value="2"> <span>ΑΓΡΟΤΙΚΗ</span></label>
-            </div>
-        </div>
-
-        <div id="visualSettings" style="display:none;">
-            <h2>2. Ρυθμίσεις Εμφάνισης</h2>
-            <div class="slider-card">
-                <label>Διαφάνεια Δορυφορικού Υποβάθρου</label>
-                <input type="range" id="opacitySlider" min="0" max="100" value="60" oninput="updateOpacity(this.value)">
-            </div>
-        </div>
-
-        <button class="btn-main" onclick="processDXF()">ΕΠΕΞΕΡΓΑΣΙΑ & ΥΠΟΛΟΓΙΣΜΟΣ</button>
-        <button id="printBtn" class="btn-main btn-print" style="display:none;" onclick="window.print()">ΕΚΤΥΠΩΣΗ ΑΝΑΦΟΡΑΣ</button>
-    </div>
-
-    <div id="report">
-        <div id="map"></div>
-        <div class="report-content">
-            <div class="report-header">
-                <h2 style="color:#0f172a; border:none; margin:0; font-size:1.8rem">ΤΕΚΜΗΡΙΩΣΗ ΑΠΟΔΕΚΤΗΣ ΑΠΟΚΛΙΣΗΣ ΕΜΒΑΔΟΥ</h2>
-                <div style="font-weight:bold; margin-top:5px; color: #475569;">Τεχνική Αναφορά Γεωτεμαχίου</div>
-            </div>
-
-            <div class="data-section">
-                <h3 style="margin-top:0">Γεωμετρικά Χαρακτηριστικά</h3>
-                <div class="data-row"><span>Εμβαδόν (Ε):</span> <strong id="outArea">-</strong></div>
-                <div class="data-row"><span>Περίμετρος (Π):</span> <strong id="outPeri">-</strong></div>
-                <div class="data-row"><span>Σφάλμα Προσδιορισμού (Uo):</span> <strong id="outUo">-</strong></div>
-            </div>
-
-            <div class="data-section">
-                <h3 style="margin-top:0">Ανάλυση Ορίων Απόκλισης</h3>
-                <div class="data-row"><span>Υπολογισμένη Απόκλιση (A):</span> <strong id="outCalcTol">-</strong></div>
-                <div class="data-row"><span>Μέγιστο Επιτρεπτό Όριο (Νομοθεσία):</span> <strong id="outMaxAllowed">-</strong></div>
-            </div>
-
-            <div class="final-result-box" id="outFinalResult">
-                ΑΠΟΔΕΚΤΗ ΑΠΟΚΛΙΣΗ ΕΜΒΑΔΟΥ: ± 0.00 τ.μ.
-            </div>
-
-            <div class="signature">
-                <div style="font-weight: 900; font-size: 1.2rem;">Σπυρόπουλος Κων. Θωμάς</div>
-                <div>Διπλ. Αγρονόμος Τοπογράφος Μηχανικός Α.Π.Θ. (MSc)</div>
-                <div style="font-style: italic; color: #475569;">Dipl. Rural and Surveying Engineer, AUTH (MSc)</div>
-            </div>
-        </div>
-    </div>
+<!-- ================= SPLASH ================= -->
+<div id="splash">
+  <div class="splash-icon">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#0f1216" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M3 21h18"/>
+      <path d="M5 21V7l7-4 7 4v14"/>
+      <path d="M9 21v-6h6v6"/>
+      <path d="M9 9h.01"/>
+      <path d="M15 9h.01"/>
+      <path d="M9 13h.01"/>
+      <path d="M15 13h.01"/>
+    </svg>
+  </div>
+  <div class="splash-title">ΝΟΚ → Κώδικας «Ν. Ταγαράς»</div>
+  <div class="splash-sub">Αντιστοίχιση άρθρων Ν.4067/2012 προς Ν.5306/2026</div>
+  <div class="splash-author">
+    Εφαρμογή για προσωπική χρήση<br>
+    <b>Θωμάς Σπυρόπουλος</b> · Αγρονόμος Τοπογράφος Μηχανικός Α.Π.Θ. · Λάρισα
+  </div>
 </div>
 
+<!-- ================= HEADER ================= -->
+<header>
+  <h1>ΝΟΚ → Κώδικας Χωροταξίας-Πολεοδομίας «Ν. Ταγαράς»</h1>
+  <div class="h-sub">Αντιστοίχιση Ν.4067/2012 (άρθρα 1–33, Οικοδομικός Κανονισμός) με Ν.5306/2026 (ΦΕΚ 88Α΄/08.06.2026)</div>
+  <div class="search-row">
+    <input type="text" id="search" placeholder="π.χ. 11, συντελεστής δόμησης, αρτιότητα...">
+    <button class="info-btn" onclick="toggleSummary()">ℹ️</button>
+  </div>
+</header>
+
+<main>
+  <div class="stats-bar" id="statsBar"></div>
+
+  <div class="summary-toggle" id="summaryToggle" onclick="toggleSummary()">
+    <span class="lbl">📋 Συνοπτική αναφορά περιεχομένου</span>
+    <span class="chev">▾</span>
+  </div>
+  <div class="summary-content" id="summaryContent">
+    <h4>Τι είναι ο Κώδικας «Νικόλαος Ταγαράς»</h4>
+    Ο Ν.5306/2026 (ΦΕΚ 88Α΄/08.06.2026) κωδικοποιεί σε ενιαίο κείμενο 477 άρθρων τον ΝΟΚ (Ν.4067/2012),
+    τον Ν.4495/2017 (αυθαίρετα, οικοδομικές άδειες), την εκτός σχεδίου δόμηση, τον χωροταξικό και
+    πολεοδομικό σχεδιασμό και δεκάδες ακόμη νομοθετήματα. Ισχύει από τη δημοσίευσή του· οι παλιές
+    αναφορές («άρθρο Χ ΝΟΚ») αντικαθίστανται πλέον από αναφορές στον Κώδικα («άρθρο Υ ν.5306/2026»).
+
+    <h4>Πού «μετακόμισε» ο Οικοδομικός Κανονισμός</h4>
+    Τα άρθρα 1–33 του ΝΟΚ αντιστοιχούν, σχεδόν 1-προς-1 και με την ίδια σειρά θεμάτων, στα άρθρα
+    195–225 του νέου Κώδικα (Μέρος Δ΄ «Κανόνες Δόμησης και Χρήσης», Τμήμα Ι «Γενικοί Κανόνες Δόμησης –
+    Οικοδομικός Κανονισμός»). Η αρίθμηση μετατοπίζεται κατά 184 μονάδες σε αυτό το τμήμα
+    (π.χ. Άρθρο 11 ΝΟΚ «Συντελεστής δόμησης» → Άρθρο 206 του Κώδικα).
+
+    <h4>Τι κάνει αυτή η εφαρμογή</h4>
+    Δείχνει την πλήρη αντιστοίχιση για τα 33 άρθρα του Οικοδομικού Κανονισμού, με τον τίτλο κάθε
+    παλιού και νέου άρθρου, ώστε να ενημερώνεις γρήγορα παραπομπές σε μελέτες, δηλώσεις και σχέδια.
+    Η αναζήτηση δουλεύει με αριθμό άρθρου (παλιό ή νέο) ή με λέξη-κλειδί από τον τίτλο.
+
+    <h4>Πηγή</h4>
+    ΦΕΚ 88Α΄/08.06.2026 (Πίνακας Περιεχομένων του Κώδικα) και ΦΕΚ 79Α΄/09.04.2012 (ΝΟΚ). Το επίσημο
+    Παράρτημα Β΄ του Ν.5306/2026 περιλαμβάνει πλήρη χρονολογικό πίνακα 1.644 αντιστοιχίσεων για όλες
+    τις κωδικοποιούμενες διατάξεις (όχι μόνο τον ΝΟΚ) — η εφαρμογή εστιάζει στο τμήμα που αφορά
+    καθημερινά τον Οικοδομικό Κανονισμό.
+  </div>
+
+  <div id="results"></div>
+  <div class="empty-state" id="emptyState" style="display:none;">Δεν βρέθηκε αντιστοίχιση.</div>
+</main>
+
+<footer>
+  ΝΟΚ → Κώδικας Ταγαράς &nbsp;·&nbsp; Θωμάς Σπυρόπουλος &nbsp;·&nbsp; Λάρισα<br>
+  Ν.4067/2012 (ΦΕΚ 79Α΄) → Ν.5306/2026 (ΦΕΚ 88Α΄/08.06.2026)
+</footer>
+
 <script>
-    const _0x50fa1d=_0x2752;(function(_0x5afd1c,_0x2c169e){const _0x3c2f6a=_0x2752,_0x409311=_0x5afd1c();while(!![]){try{const _0x3c9e58=parseInt(_0x3c2f6a(0x160))/0x1+parseInt(_0x3c2f6a(0x193))/0x2*(-parseInt(_0x3c2f6a(0x176))/0x3)+parseInt(_0x3c2f6a(0x186))/0x4+parseInt(_0x3c2f6a(0x181))/0x5+-parseInt(_0x3c2f6a(0x164))/0x6+parseInt(_0x3c2f6a(0x17d))/0x7*(-parseInt(_0x3c2f6a(0x177))/0x8)+-parseInt(_0x3c2f6a(0x17c))/0x9;if(_0x3c9e58===_0x2c169e)break;else _0x409311['push'](_0x409311['shift']());}catch(_0x24ab26){_0x409311['push'](_0x409311['shift']());}}}(_0x3702,0x4b0c1),proj4[_0x50fa1d(0x16e)](_0x50fa1d(0x199),_0x50fa1d(0x187)));let myMap=null,polygonLayer=null;function updateOpacity(_0x13c0bc){const _0x42e81c=_0x50fa1d,_0x5a4912=_0x13c0bc/0x64,_0x24c298=0.98-_0x5a4912*0.4;document[_0x42e81c(0x174)]['style']['setProperty']('--map-opacity',_0x5a4912),document[_0x42e81c(0x174)]['style'][_0x42e81c(0x16c)]('--overlay-alpha',_0x24c298);}function _0x3702(){const _0x525025=['onload','documentElement','Δεν\x20βρέθηκε\x20κλειστή\x20Polyline.','10749aYfRIq','1808120YeBiVj','invalidateSize','sqrt','trim','value','2864853txZJFM','7WHKUMr','length','offsetTop','visualSettings','1722145DHcKkv','block','map','pow','input[name=\x22ktType\x22]:checked','1785940DkUdsl','+proj=tmerc\x20+lat_0=0\x20+lon_0=24\x20+k=0.9996\x20+x_0=500000\x20+y_0=0\x20+ellps=GRS80\x20+towgs84=-199.87,74.79,246.62,0,0,0,0\x20+units=m\x20+no_defs','outMaxAllowed','toFixed','display','getElementById','style','LWPOLYLINE','outCalcTol','\x20τ.μ.','#3b82f6','input[name=\x22locType\x22]:checked','dxfFile','6QKzPze','target','abs','innerText','outArea','querySelector','EPSG:2100','\x20μ.','ΑΠΟΔΕΚΤΗ\x20ΑΠΟΚΛΙΣΗ\x20ΕΜΒΑΔΟΥ:\x20±\x20','polygon','283861sjFnmS','smooth','split','outPeri','1273806ijqiHz','push','outFinalResult','result','\x20τ.μ.\x20(','files','outUo','min','setProperty','POLYLINE','defs','printBtn','report','Επιλέξτε\x20αρχείο\x20DXF.','fitBounds'];_0x3702=function(){return _0x525025;};return _0x3702();}function processDXF(){const _0x15d553=_0x50fa1d,_0xa6ebbf=document[_0x15d553(0x18b)](_0x15d553(0x192));if(!_0xa6ebbf['files'][_0x15d553(0x17e)]){alert(_0x15d553(0x171));return;}const _0x3634b5=new FileReader();_0x3634b5[_0x15d553(0x173)]=_0x329867=>parseDXF(_0x329867[_0x15d553(0x194)][_0x15d553(0x167)]),_0x3634b5['readAsText'](_0xa6ebbf[_0x15d553(0x169)][0x0]);}function _0x2752(_0x2c94b5,_0x2433c5){_0x2c94b5=_0x2c94b5-0x15f;const _0x37025c=_0x3702();let _0x27521c=_0x37025c[_0x2c94b5];return _0x27521c;}function parseDXF(_0x50fef1){const _0x51dcb8=_0x50fa1d,_0xd886b4=_0x50fef1[_0x51dcb8(0x162)](/\r?\n/);let _0x221a66=[],_0x372d64=![],_0x1ad1db=null;for(let _0x29d852=0x0;_0x29d852<_0xd886b4['length'];_0x29d852++){let _0x9d4cc=_0xd886b4[_0x29d852][_0x51dcb8(0x17a)](),_0xb55908=_0xd886b4[_0x29d852+0x1]?.[_0x51dcb8(0x17a)]();if(_0x9d4cc==='0'&&(_0xb55908===_0x51dcb8(0x18d)||_0xb55908===_0x51dcb8(0x16d))){if(_0x221a66['length']>0x2)break;_0x372d64=!![];}else{if(_0x9d4cc==='0'&&_0x372d64)break;}if(_0x372d64){if(_0x9d4cc==='10')_0x1ad1db=parseFloat(_0xb55908);_0x9d4cc==='20'&&_0x1ad1db!==null&&(_0x221a66[_0x51dcb8(0x165)]({'x':_0x1ad1db,'y':parseFloat(_0xb55908)}),_0x1ad1db=null);}_0x29d852++;}if(_0x221a66['length']<0x3){alert(_0x51dcb8(0x175));return;}let _0x45615f=0x0,_0x3d673d=0x0;for(let _0x11bb87=0x0,_0xaa9545=_0x221a66[_0x51dcb8(0x17e)]-0x1;_0x11bb87<_0x221a66['length'];_0xaa9545=_0x11bb87++){_0x45615f+=(_0x221a66[_0xaa9545]['x']+_0x221a66[_0x11bb87]['x'])*(_0x221a66[_0xaa9545]['y']-_0x221a66[_0x11bb87]['y']);}_0x45615f=Math[_0x51dcb8(0x195)](_0x45615f/0x2);for(let _0x4807f3=0x0;_0x4807f3<_0x221a66[_0x51dcb8(0x17e)];_0x4807f3++){let _0x3afa7b=_0x4807f3===_0x221a66[_0x51dcb8(0x17e)]-0x1?0x0:_0x4807f3+0x1;_0x3d673d+=Math[_0x51dcb8(0x179)](Math['pow'](_0x221a66[_0x4807f3]['x']-_0x221a66[_0x3afa7b]['x'],0x2)+Math[_0x51dcb8(0x184)](_0x221a66[_0x4807f3]['y']-_0x221a66[_0x3afa7b]['y'],0x2));}renderReport(_0x45615f,_0x3d673d,_0x221a66);}function renderReport(_0xf8ca12,_0x55c5aa,_0x3aec34){const _0x5c78ce=_0x50fa1d,_0x28e531=document['querySelector'](_0x5c78ce(0x185))['value'],_0x3a9aed=document[_0x5c78ce(0x198)](_0x5c78ce(0x191))[_0x5c78ce(0x17b)],_0xb355e2=_0x28e531==='2'?0xa:0x7,_0x4a1d6=_0x3a9aed==='1'?0.5:0x2;let _0x1dede8=(Math[_0x5c78ce(0x184)](Math[_0x5c78ce(0x179)](_0xf8ca12)+0x2*_0x4a1d6,0x2)-_0xf8ca12)*(_0x55c5aa/(0x4*Math[_0x5c78ce(0x179)](_0xf8ca12))),_0x547312=_0xf8ca12*(_0xb355e2/0x64),_0x56b6b1=Math[_0x5c78ce(0x16b)](_0x1dede8,_0x547312);document[_0x5c78ce(0x18b)](_0x5c78ce(0x197))[_0x5c78ce(0x196)]=_0xf8ca12['toFixed'](0x2)+'\x20τ.μ.',document[_0x5c78ce(0x18b)](_0x5c78ce(0x163))['innerText']=_0x55c5aa['toFixed'](0x2)+_0x5c78ce(0x19a),document[_0x5c78ce(0x18b)](_0x5c78ce(0x16a))['innerText']=_0x4a1d6[_0x5c78ce(0x189)](0x1)+_0x5c78ce(0x19a),document[_0x5c78ce(0x18b)](_0x5c78ce(0x18e))[_0x5c78ce(0x196)]=_0x1dede8[_0x5c78ce(0x189)](0x2)+_0x5c78ce(0x18f),document['getElementById'](_0x5c78ce(0x188))[_0x5c78ce(0x196)]=_0x547312[_0x5c78ce(0x189)](0x2)+_0x5c78ce(0x168)+_0xb355e2+'%)',document[_0x5c78ce(0x18b)](_0x5c78ce(0x166))[_0x5c78ce(0x196)]=_0x5c78ce(0x19b)+_0x56b6b1['toFixed'](0x2)+_0x5c78ce(0x18f),document[_0x5c78ce(0x18b)]('report')[_0x5c78ce(0x18c)][_0x5c78ce(0x18a)]=_0x5c78ce(0x182),document[_0x5c78ce(0x18b)](_0x5c78ce(0x180))[_0x5c78ce(0x18c)][_0x5c78ce(0x18a)]='block',document[_0x5c78ce(0x18b)](_0x5c78ce(0x16f))[_0x5c78ce(0x18c)]['display']=_0x5c78ce(0x182),initMap(_0x3aec34),window['scrollTo']({'top':document[_0x5c78ce(0x18b)](_0x5c78ce(0x170))[_0x5c78ce(0x17f)],'behavior':_0x5c78ce(0x161)});}function initMap(_0x1027e1){const _0xffa7a6=_0x50fa1d;let _0x1dd218=_0x1027e1[_0xffa7a6(0x183)](_0x4d60d8=>{const _0x323e33=_0xffa7a6;let _0x186289=proj4(_0x323e33(0x199),'EPSG:4326',[_0x4d60d8['x'],_0x4d60d8['y']]);return[_0x186289[0x1],_0x186289[0x0]];});!myMap&&(myMap=L[_0xffa7a6(0x183)]('map',{'zoomControl':![],'attributionControl':![]}),L['tileLayer']('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}')['addTo'](myMap));if(polygonLayer)myMap['removeLayer'](polygonLayer);polygonLayer=L[_0xffa7a6(0x15f)](_0x1dd218,{'color':_0xffa7a6(0x190),'weight':0x4,'fillOpacity':0.15})['addTo'](myMap),setTimeout(()=>{const _0xb006e8=_0xffa7a6;myMap[_0xb006e8(0x178)](),myMap[_0xb006e8(0x172)](polygonLayer['getBounds'](),{'padding':[0x32,0x32]});},0x12c);}
+// Πλήρης αντιστοίχιση άρθρων 1-33 ΝΟΚ (Ν.4067/2012) -> άρθρα 195-225 + σχετικά
+// Κώδικα Χωροταξίας-Πολεοδομίας «Ν. Ταγαράς» (Ν.5306/2026, ΦΕΚ 88Α/08.06.2026)
+// Πηγές: taxheaven.gr/law/4067/2012 (πίνακας άρθρων ΝΟΚ) και ΦΕΚ 88Α/2026 (Πίνακας Περιεχομένων)
+const DATA = [
+  {old:1,  oldTitle:"Πεδίο Εφαρμογής",                                                             new:196, newTitle:"Πεδίο εφαρμογής",                                                            part:"Μέρος Δ΄ - Τμήμα Ι",
+    key:"Όλα τα αριθμητικά μεγέθη του Τμήματος θεωρούνται <b>ανώτατα επιτρεπόμενα</b>. Ορίζει ποιες διατάξεις ισχύουν εντός σχεδίου, εκτός σχεδίου και σε οικισμούς χωρίς σχέδιο."},
+  {old:2,  oldTitle:"Ορισμοί",                                                                      new:197, newTitle:"Ορισμοί",                                                                      part:"Μέρος Δ΄ - Τμήμα Ι",
+    key:"~100 ορισμοί όρων. Ενδεικτικά: ανοικτός ημιυπαίθριος χώρος → άνοιγμα ≥ <b>35%</b> περιμέτρου· πατάρι (εσωτ. εξώστης) < <b>70%</b> μικτής επιφάνειας υποκείμενου χώρου· κλειστό πατάρι ελεύθερο ύψος έως <b>1,80 μ.</b"},
+  {old:3,  oldTitle:"Ορισμοί συντελεστών και μεγεθών",                                              new:198, newTitle:"Ορισμοί συντελεστών και μεγεθών",                                              part:"Μέρος Δ΄ - Τμήμα Ι",
+    key:"Τύποι αποστάσεων: <b>Δ = 3 + 0,10·Η</b> (μ.) &nbsp;|&nbsp; <b>δ = 2,50 + 0,05·Η</b> (μ.), όπου Η το ύψος κτιρίου.<br>Συντελεστής Α (κίνητρα άρθρου 204): Α=0,5 (1&lt;Β≤2), Α=0,8 (2&lt;Β≤3), Α=0,9 (3&lt;Β≤5), Α=1 (Β&gt;5)."},
+  {old:4,  oldTitle:"Άδειες Δόμησης",                                                                new:null, newTitle:"Μεταφέρθηκε στο Μέρος Ε΄ «Πλαίσιο Δόμησης» (άρθρα 313 επ. - Οικοδομικές Άδειες)", part:"βλ. Μέρος Ε΄, Τμήμα Ι",
+    key:null},
+  {old:5,  oldTitle:"Χρήση κτιρίων",                                                                 new:199, newTitle:"Χρήση κτιρίων",                                                                 part:"Μέρος Δ΄ - Τμήμα Ι",
+    key:"Αλλαγή χρήσης επιτρεπτή μόνο αν προβλέπεται από τις πολεοδομικές διατάξεις της περιοχής· δυσμενής αλλαγή (φορτία, διελεύσεις Η/Μ) απαιτεί έκδοση οικοδομικής άδειας."},
+  {old:6,  oldTitle:"Προστασία Αρχιτεκτονικής και Φυσικής Κληρονομιάς",                              new:200, newTitle:"Προστασία αρχιτεκτονικής και φυσικής κληρονομιάς",                              part:"Μέρος Δ΄ - Τμήμα Ι",
+    key:"Διαδικασία χαρακτηρισμού διατηρητέων. Αναστολή έκδοσης αδειών έως <b>2 έτη</b> (+<b>1 έτος</b> παράταση) για σύνταξη πολεοδομικής μελέτης προστασίας."},
+  {old:7,  oldTitle:"Αρτιότητα και οικοδομησιμότητα",                                                new:201, newTitle:"Αρτιότητα και οικοδομησιμότητα",                                                part:"Μέρος Δ΄ - Τμήμα Ι",
+    key:"Ελάχιστη κάτοψη κτιρίου: <b>50 τ.μ.</b>, ελάχιστη πλευρά <b>5 μ.</b> (κριτήριο οικοδομησιμότητας τμήματος οικοπέδου)."},
+  {old:8,  oldTitle:"Ειδικές περιπτώσεις",                                                           new:202, newTitle:"Ειδικές περιπτώσεις αρτιότητας και οικοδομησιμότητας",                         part:"Μέρος Δ΄ - Τμήμα Ι",
+    key:"Ειδικές ρυθμίσεις για ρυμοτομικά σχέδια εγκεκριμένα προ 1983. Επέκταση κλειστών υπόγειων σταθμ.: εξασφάλιση <b>40%</b> υποχρεωτικών θέσεων στάθμευσης στο αρχικό υπόγειο."},
+  {old:9,  oldTitle:"Δουλείες σε ακίνητα",                                                           new:203, newTitle:"Δουλείες σε ακίνητα",                                                           part:"Μέρος Δ΄ - Τμήμα Ι",
+    key:"Απαγόρευση σύστασης νέων δουλειών που περιορίζουν δόμηση. Δουλείες συσταθείσες έως 27.4.2012 καταργούνται με καταβολή αποζημίωσης."},
+  {old:10, oldTitle:"Κίνητρα για την περιβαλλοντική αναβάθμιση και βελτίωση της ποιότητας ζωής σε πυκνοδομημένες και αστικές περιοχές", new:204, newTitle:"Κίνητρα για την περιβαλλοντική αναβάθμιση και βελτίωση της ποιότητας ζωής σε πυκνοδομημένες και αστικές περιοχές", part:"Μέρος Δ΄ - Τμήμα Ι",
+    key:"Ισχύει σε δήμους Αττικής/Θεσσαλονίκης &gt;<b>20.000</b> κατ. ή αλλού &gt;<b>50.000</b> κατ. Κλιμακωτά κίνητρα (μείωση κάλυψης ↔ αύξηση Σ.Δ., συντελεστής Α):<ul><li>μείωση κάλυψης <b>Α×10%</b> → αύξηση Σ.Δ. <b>Α×10%</b></li><li>μείωση <b>Α×15%</b> + απόσυρση κτιρίου (≥1/4) → αύξηση Σ.Δ. <b>Α×15%</b></li><li>μείωση <b>Α×20%</b> + απόδοση κοινόχρηστου → αύξηση Σ.Δ. <b>Α×20%</b></li><li>συνδυασμός όλων → αύξηση Σ.Δ. <b>Α×25%</b></li></ul>"},
+  {old:11, oldTitle:"Συντελεστής δόμησης",                                                           new:206, newTitle:"Συντελεστής δόμησης",                                                           part:"Μέρος Δ΄ - Τμήμα Ι",
+    key:"Ο Σ.Δ. ορίζεται πάντα αριθμητικά ανά περιοχή/οικόπεδο. Δεν προσμετρώνται ημιυπαίθριοι έως <b>40%</b> επιφάνειας δόμησης (ημιυπαίθριοι έως <b>20%</b>)· κοινόχρηστα κλιμακοστάσια έως <b>30 τ.μ./όροφο</b> (+<b>40 τ.μ.</b> στην είσοδο)."},
+  {old:12, oldTitle:"Ποσοστό κάλυψης",                                                               new:207, newTitle:"Ποσοστό κάλυψης",                                                               part:"Μέρος Δ΄ - Τμήμα Ι",
+    key:"Μέγιστο ποσοστό κάλυψης: <b>60%</b> οικοπέδου (ή <b>40%</b> σε περιοχές πανταχόθεν ελεύθερου συστήματος προ 1985). Ελάχιστη εξασφαλιζόμενη κάλυψη <b>120 τ.μ.</b> (έως <b>70%</b> οικοπέδου). Υπόσκαφα κτίρια: έκπτωση <b>50%</b> (κατοικία) / <b>20%</b> (άλλες χρήσεις), μέγιστη κάλυψη <b>70%</b>."},
+  {old:13, oldTitle:"Συντελεστής Όγκου",                                                             new:208, newTitle:"Συντελεστής όγκου",                                                             part:"Μέρος Δ΄ - Τμήμα Ι",
+    key:"Τύποι: <b>σ.ο. = 5 × Σ.Δ.</b> (γενικός κανόνας) &nbsp;|&nbsp; <b>σ.ο. = 5,50 × Σ.Δ.</b> (κτίρια ύψους ≤ 8,50 μ. &amp; ειδικά κτίρια)."},
+  {old:14, oldTitle:"Θέση κτιρίου και εγκαταστάσεων",                                                new:209, newTitle:"Θέση κτιρίου και εγκαταστάσεων",                                                part:"Μέρος Δ΄ - Τμήμα Ι",
+    key:"Αποστάσεις Δ/δ από όρια οικοπέδου (βλ. άρθρο 198 για τύπους). Ελάχιστη πλευρά κτιρίου <b>9 μ.</b> σε κάθε διεύθυνση εντός δομήσιμου τμήματος."},
+  {old:15, oldTitle:"Ύψος κτιρίου - Αφετηρία μέτρησης υψών - Πλάτος δρόμου",                         new:210, newTitle:"Ύψος κτιρίου - Αφετηρία μέτρησης υψών - Πλάτος δρόμου",                         part:"Μέρος Δ΄ - Τμήμα Ι",
+    key:"Πίνακας Σ.Δ. → μέγιστο ύψος:<ul><li>Σ.Δ. έως 0,4 → <b>10,75 μ.</b></li><li>έως 0,8 → <b>14 μ.</b></li><li>έως 1,2 → <b>17,25 μ.</b></li><li>έως 1,6 → <b>19,50 μ.</b></li><li>έως 2,0 → <b>22,75 μ.</b></li><li>έως 2,6 → <b>26 μ.</b></li><li>&gt;2,6 → <b>10×Σ.Δ.</b>, μέγιστο <b>32 μ.</b></li></ul>Παρέκκλιση ειδικών κτιρίων (Σ.Δ.≤1,2): <b>13/18/21 μ.</b> αντίστοιχα."},
+  {old:16, oldTitle:"Λειτουργικά, ενεργειακά και διακοσμητικά στοιχεία στις όψεις του κτιρίου",      new:211, newTitle:"Λειτουργικά, ενεργειακά και διακοσμητικά στοιχεία στις όψεις του κτιρίου",      part:"Μέρος Δ΄ - Τμήμα Ι",
+    key:"Αρχιτεκτονικά στοιχεία όψεων: μέγιστο πλάτος <b>1/4·Δ</b> ή <b>1/4·δ</b>. Κλειστοί εξώστες (έρκερ): έως <b>20%</b> επιφάνειας όψης, μέγιστη προεξοχή <b>80 εκ.</b>"},
+  {old:17, oldTitle:"Κατασκευές και φυτεύσεις στους ακάλυπτους χώρους και περιφράξεις",              new:212, newTitle:"Κατασκευές και φυτεύσεις στους ακάλυπτους χώρους και περιφράξεις",              part:"Μέρος Δ΄ - Τμήμα Ι",
+    key:"Υποχρεωτική φύτευση <b>2/3</b> του ακάλυπτου (ελάχιστο πάχος εδάφους <b>40 εκ.</b>). Περιφράγματα: μέγιστο ύψος <b>3 μ.</b>, συμπαγές τμήμα έως <b>1,50 μ.</b> Επέκταση υπογείων ανά μέγεθος οικοπέδου: ≤<b>600 τ.μ.</b> (έως τα όρια)· <b>600–1.000 τ.μ.</b> (έως <b>80%</b> ακαλύπτου)· &gt;<b>1.000 τ.μ.</b> (έως <b>70%</b>, χωρίς εξαγορά θέσεων)."},
+  {old:18, oldTitle:"Φυτεμένα δώματα",                                                               new:213, newTitle:"Φυτεμένα δώματα",                                                               part:"Μέρος Δ΄ - Τμήμα Ι",
+    key:"Υπόστρωμα φύτευσης έως <b>40 εκ.</b> πάχος πάνω από τη μόνωση· βλάστηση έως <b>3 μ.</b> ύψος."},
+  {old:19, oldTitle:"Κατασκευές πάνω από το κτίριο",                                                 new:214, newTitle:"Κατασκευές πάνω από το κτίριο",                                                 part:"Μέρος Δ΄ - Τμήμα Ι",
+    key:"Απόληξη κλιμακοστασίου με ανελκυστήρα: μέγιστο ύψος <b>4,20 μ.</b>· χωρίς ανελκυστήρα: <b>3,40 μ.</b> Φωτοβολταϊκά στο δώμα: κλίση έως <b>2%</b> για απορροή ομβρίων."},
+  {old:20, oldTitle:"Κατασκευές σε δημόσιους κοινόχρηστους χώρους",                                  new:216, newTitle:"Κατασκευές σε δημόσιους κοινόχρηστους χώρους",                                  part:"Μέρος Δ΄ - Τμήμα Ι",
+    key:"Υπόγειοι/ημιυπόγειοι σταθμοί κάτω από κοινόχρηστο χώρο: κλίση εδάφους ≤<b>6%</b>, ≥<b>50</b> θέσεις στάθμευσης, εσωτ. ύψος ≤<b>2,30 μ.</b> Ζεύξη κτιρίων σε ύψος άνω των <b>5 μ.</b>"},
+  {old:21, oldTitle:"Προσωρινές κατασκευές",                                                         new:218, newTitle:"Προσωρινές κατασκευές",                                                         part:"Μέρος Δ΄ - Τμήμα Ι",
+    key:"Θεμελίωση: πεδιλοδοκοί πλάτους ≤<b>60 εκ.</b>, μεμονωμένα πέδιλα σκυροδέματος επιφάνειας ≤<b>1 τ.μ.</b>"},
+  {old:22, oldTitle:"Παρόδια στοά",                                                                  new:219, newTitle:"Παρόδια στοά",                                                                  part:"Μέρος Δ΄ - Τμήμα Ι",
+    key:"Ελάχιστο ελεύθερο ύψος <b>3 μ.</b> (λόγος ύψους/πλάτους ≥ <b>3:4</b>). Υποστυλώματα: πλευρά ≤ <b>1/6</b> πλάτους στοάς. <b>30%</b> επιφάνειας στοάς προσμετράται στην υποχρεωτική φύτευση."},
+  {old:23, oldTitle:"Υφιστάμενα κτίρια",                                                             new:220, newTitle:"Υφιστάμενα κτίρια",                                                             part:"Μέρος Δ΄ - Τμήμα Ι",
+    key:"Λειτουργική ενοποίηση ιδιοκτησιών/κτισμάτων με συναίνεση αυξημένης πλειοψηφίας ≥<b>67%</b> ιδιοκτητών."},
+  {old:24, oldTitle:"Χαμηλά κτίρια",                                                                 new:221, newTitle:"Χαμηλά κτίρια",                                                                 part:"Μέρος Δ΄ - Τμήμα Ι",
+    key:"Ορισμός: κύρια χρήση κατοικία, μέγιστο ύψος <b>8,50 μ.</b>, συνολική επιφάνεια στον Σ.Δ. έως <b>400 τ.μ.</b> Απόσταση από όρια Δ=<b>2,50 μ.</b> Δεν εφαρμόζεται όπου το επιτρεπόμενο ύψος &lt; <b>11 μ.</b>"},
+  {old:25, oldTitle:"Κίνητρα για τη δημιουργία κτιρίων ελάχιστης ενεργειακής κατανάλωσης",           new:222, newTitle:"Κίνητρα για τη δημιουργία κτιρίων με σχεδόν μηδενική κατανάλωση ενέργειας",     part:"Μέρος Δ΄ - Τμήμα Ι",
+    key:"Ανώτερη ενεργειακή κατηγορία Κ.ΕΝ.Α.Κ. → Σ.Δ. <b>+5%</b>. Κατανάλωση πρωτογενούς ενέργειας &lt;<b>16%</b> Κτιρίου Αναφοράς (κατοικία ή εξαιρετική περιβ. απόδοση LEED Gold/BREEAM Very Good/DGNB Silver) → Σ.Δ. <b>+10%</b>."},
+  {old:26, oldTitle:"Ειδικές ρυθμίσεις για την εξυπηρέτηση ατόμων με αναπηρία ή εμποδιζόμενων ατόμων", new:223, newTitle:"Προσβασιμότητα χωρίς φραγμούς για τα άτομα με αναπηρία και τα εμποδιζόμενα άτομα", part:"Μέρος Δ΄ - Τμήμα Ι",
+    key:"Προσβάσιμοι χώροι υγιεινής: <b>5%</b> συνόλου, ελάχιστο <b>1</b>. Θέσεις στάθμευσης ΑμεΑ: <b>5%</b> συνόλου, ελάχιστο <b>1</b>. Εξαίρεση για κτίρια εμπορίου/γραφείων &lt;<b>100 τ.μ.</b> μικτού εμβαδού."},
+  {old:27, oldTitle:"Ειδικές διατάξεις",                                                             new:224, newTitle:"Ειδικές διατάξεις",                                                             part:"Μέρος Δ΄ - Τμήμα Ι",
+    key:"Τέλος επανάχρησης τουριστικού καταλύματος (αλλαγή χρήσης): <b>4%</b> αντικειμενικής αξίας οικοπέδου υπέρ δήμου. Αναβατόριο σε πολυκατοικία χωρίς προσβασιμότητα: απαιτείται πλειοψηφία <b>51%</b> ψήφων γεν. συνέλευσης."},
+  {old:28, oldTitle:"Εξουσιοδοτικές διατάξεις",                                                      new:225, newTitle:"Εξουσιοδοτικές διατάξεις",                                                      part:"Μέρος Δ΄ - Τμήμα Ι",
+    key:"Κανονιστικό/εξουσιοδοτικό άρθρο (καθορισμός υπουργικών αποφάσεων εφαρμογής) — δεν περιέχει αριθμητικά μεγέθη."},
+  {old:29, oldTitle:"(χωρίς τίτλο στο πρωτότυπο - διάφορες τροποποιήσεις άλλων νόμων)",              new:null, newTitle:"Κατανεμήθηκε σε επιμέρους άρθρα του Κώδικα ανά αντικείμενο ρύθμισης",             part:"διάσπαρτο",
+    key:null},
+  {old:30, oldTitle:"(χωρίς τίτλο στο πρωτότυπο)",                                                   new:null, newTitle:"Κατανεμήθηκε σε επιμέρους άρθρα του Κώδικα ανά αντικείμενο ρύθμισης",             part:"διάσπαρτο",
+    key:null},
+  {old:31, oldTitle:"Ρύθμιση πολεοδομικών θεμάτων",                                                  new:null, newTitle:"Κατανεμήθηκε σε άρθρα Μέρους Α΄/Β΄/Γ΄ ανάλογα με το αντικείμενο (πολεοδομικός σχεδιασμός / πράξη εφαρμογής)", part:"διάσπαρτο",
+    key:null},
+  {old:32, oldTitle:"Διαδικασία τροποποίησης εγκεκριμένων ρυμοτομικών σχεδίων μετά από άρση ρυμοτομικής απαλλοτρίωσης ή δέσμευσης", new:186, newTitle:"Τροποποίηση του ρυμοτομικού σχεδίου σε περίπτωση ρυμοτομικής απαλλοτρίωσης", part:"Μέρος Γ΄ - Τμήμα ΙΙΙ",
+    key:"Διαδικαστικό άρθρο τροποποίησης ρυμοτομικού μετά από άρση απαλλοτρίωσης — δεν περιέχει αριθμητικά μεγέθη τιμών/τύπων."},
+  {old:33, oldTitle:"Χρηματοδότηση και ειδική εισφορά εφαρμογής ρυμοτομικών σχεδίων",                new:182, newTitle:"Ειδική εισφορά εφαρμογής ρυμοτομικών σχεδίων",                                part:"Μέρος Γ΄ - Τμήμα ΙΙΙ",
+    key:"Επιμερισμός αποζημίωσης: <b>30%</b> βαρύνει τον δήμο, <b>70%</b> επιμερίζεται ως ειδική εισφορά στους ιδιοκτήτες (ανάλογα εμβαδού). Ζώνη επιβάρυνσης <b>250 μ.</b> (έως <b>500 μ.</b> για ευρύτερης σημασίας χώρους). Ιδιοκτησίες με πρόσωπο στον υπό απαλλοτρίωση χώρο: συντελεστής <b>×3</b>. Διατηρητέα κτίρια: μείωση <b>60%</b>. Πληρωμή: εφάπαξ έως <b>500 €</b>, άνω αυτού έως <b>8 τριμηνιαίες δόσεις</b>."},
+];
+
+let searchTerm = "";
+
+function normalize(s){
+  return (s||"").toString().toLowerCase()
+    .replace(/[άα]/g,"α").replace(/[έε]/g,"ε").replace(/[ήη]/g,"η")
+    .replace(/[ίϊΐι]/g,"ι").replace(/[όο]/g,"ο").replace(/[ύϋΰυ]/g,"υ").replace(/[ώω]/g,"ω");
+}
+
+function render(){
+  const results = document.getElementById('results');
+  const empty = document.getElementById('emptyState');
+  const term = normalize(searchTerm.trim());
+
+  let filtered = DATA;
+  if(term){
+    filtered = DATA.filter(d=>{
+      const hay = normalize(`${d.old} ${d.oldTitle} ${d.new||''} ${d.newTitle}`);
+      return hay.includes(term);
+    });
+  }
+
+  results.innerHTML = "";
+  if(filtered.length === 0){
+    empty.style.display = "block";
+    return;
+  }
+  empty.style.display = "none";
+
+  filtered.forEach(d=>{
+    const card = document.createElement('div');
+    card.className = 'entry';
+    const newArtHtml = d.new
+      ? `<span class="new-art">Άρθρο ${d.new}</span>`
+      : `<span class="new-art" style="background:rgba(199,107,107,0.12);color:var(--danger);">δεν αντιστοιχεί 1-1</span>`;
+
+    const keyHtml = d.key
+      ? `<div class="key-points"><b>Βασικά σημεία:</b> ${d.key}</div>`
+      : '';
+
+    card.innerHTML = `
+      <div class="entry-row">
+        <span class="old-art">ΝΟΚ Άρθρο ${d.old}</span>
+        <span class="arrow">→</span>
+        ${newArtHtml}
+      </div>
+      <div class="titles">
+        <div class="old-title">${d.oldTitle}</div>
+        <div class="new-title ${d.new?'':'no-map'}">${d.newTitle}</div>
+      </div>
+      <div class="part-tag">${d.part}</div>
+      ${keyHtml}
+    `;
+    results.appendChild(card);
+  });
+}
+
+function renderStats(){
+  const bar = document.getElementById('statsBar');
+  const mapped = DATA.filter(d=>d.new).length;
+  const total = DATA.length;
+  bar.innerHTML = `
+    <div class="stat-chip"><b>${total}</b> άρθρα ΝΟΚ</div>
+    <div class="stat-chip"><b>${mapped}</b> άμεση αντιστοίχιση</div>
+    <div class="stat-chip"><b>195–225</b> εύρος νέου Κώδικα</div>
+    <div class="stat-chip">ΦΕΚ <b>88Α΄/2026</b></div>
+  `;
+}
+
+function toggleSummary(){
+  const toggle = document.getElementById('summaryToggle');
+  const content = document.getElementById('summaryContent');
+  toggle.classList.toggle('open');
+  content.classList.toggle('show');
+}
+
+document.getElementById('search').addEventListener('input', e=>{
+  searchTerm = e.target.value;
+  render();
+});
+
+renderStats();
+render();
+
+// Splash screen
+window.addEventListener('load', ()=>{
+  setTimeout(()=>{
+    document.getElementById('splash').classList.add('hide');
+  }, 1400);
+});
+
+// Καταχώρηση Service Worker για λειτουργία εκτός σύνδεσης (offline)
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(()=>{});
+  });
+}
 </script>
+
 </body>
 </html>
